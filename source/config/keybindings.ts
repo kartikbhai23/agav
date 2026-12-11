@@ -22,6 +22,7 @@ export type KeybindingAction =
   | "retryLastTurn"
   | "openCommandPalette"
   | "showKeybindings"
+  | "findInTranscript"
   | "clearScreen"
   | "scrollUp"
   | "scrollDown"
@@ -50,6 +51,7 @@ const ACTIONS: KeybindingAction[] = [
   "retryLastTurn",
   "openCommandPalette",
   "showKeybindings",
+  "findInTranscript",
   "clearScreen",
   "scrollUp",
   "scrollDown",
@@ -66,7 +68,7 @@ const ACTIONS: KeybindingAction[] = [
 export const GLOBAL_ACTIONS: KeybindingAction[] = [
   "detachSession",
   "cancel", "interrupt", "toggleToolDetail", "togglePlanDetail",
-  "toggleThinking", "togglePause", "retryLastTurn", "showKeybindings", "clearScreen",
+  "toggleThinking", "togglePause", "retryLastTurn", "showKeybindings", "findInTranscript", "clearScreen",
   "scrollUp", "scrollDown", "scrollTop", "scrollBottom", "exit",
 ];
 
@@ -108,6 +110,7 @@ export const DEFAULT_KEYBINDINGS: Keybindings = {
   retryLastTurn: ["ctrl+r"],
   openCommandPalette: ["ctrl+k ctrl+p"],
   showKeybindings: ["ctrl+k ctrl+s"],
+  findInTranscript: ["ctrl+f"],
   clearScreen: ["ctrl+l"],
   scrollUp: ["ctrl+up", "shift+up"],
   scrollDown: ["ctrl+down", "shift+down"],

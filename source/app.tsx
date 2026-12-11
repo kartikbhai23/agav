@@ -1275,6 +1275,10 @@ export default function App({ config: initialConfig, keybindings, resumeMessages
       setSystemMessages([{ id: `sys-${++sysMessageId}`, role: "system", content: formatKeybindings(keybindings) }]);
       return;
     }
+    if (match.action === "findInTranscript" && !pendingConfirmation) {
+      docControls.current?.scrollToTop();
+      return;
+    }
     if (match.action === "clearScreen" && !pendingConfirmation) {
       resetDisplay();
       return;
