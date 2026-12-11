@@ -9,18 +9,34 @@ import Text from "./Text.js";
 const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const INTERVAL = 80;
 
+let sharedFrame = 0;
+let sharedTimer: ReturnType<typeof setInterval> | null = null;
+const listeners = new Set<(frame: number) => void>();
+
+function subscribe(listener: (frame: number) => void): () => void {
+	listeners.add(listener);
+	if (!sharedTimer) {
+		sharedTimer = setInterval(() => {
+			sharedFrame = (sharedFrame + 1) % FRAMES.length;
+			for (const fn of listeners) fn(sharedFrame);
+		}, INTERVAL);
+	}
+	return () => {
+		listeners.delete(listener);
+		if (listeners.size === 0 && sharedTimer) {
+			clearInterval(sharedTimer);
+			sharedTimer = null;
+		}
+	};
+}
+
 /** An animated single-character spinner. Inherits color from its parent. */
 export default function Spinner(): React.ReactNode {
-	const [frame, setFrame] = useState(0);
+	const [frame, setFrame] = useState(sharedFrame);
 
 	useEffect(() => {
-		const timer = setInterval(() => {
-			setFrame(previous => (previous + 1) % FRAMES.length);
-		}, INTERVAL);
-
-		return () => {
-			clearInterval(timer);
-		};
+		setFrame(sharedFrame);
+		return subscribe(setFrame);
 	}, []);
 
 	return React.createElement(Text, null, FRAMES[frame]);
