@@ -639,7 +639,7 @@ export default function ToolConfirm({ toolName, input, diffLines, mcpServerName,
         <Text dimColor>Subagent "{subagentTask}" requests:</Text>
       )}
       <Text bold color="yellow">
-        Allow {label}?{mcpServer ? <Text dimColor bold={false}>{` (MCP: ${mcpServer})`}</Text> : null}
+        Allow {label}?{mcpServer ? <Text dimColor bold={false}>{` (MCP: ${mcpServer})`}</Text> : null}{(confirmation.pendingCount ?? 1) > 1 ? <Text dimColor bold={false}>{` (1 of ${confirmation.pendingCount})`}</Text> : null}
       </Text>
       {summary && <Text dimColor>  {summary}</Text>}
       {shellCommand === undefined ? (

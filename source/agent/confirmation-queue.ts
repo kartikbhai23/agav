@@ -12,6 +12,8 @@ export interface QueuedConfirmation {
   subagentTask?: string;
   /** This approval cannot be satisfied by a session-wide or blanket approval. */
   explicitApprovalOnly?: boolean;
+  /** Total number of pending approvals (active + queued) when shown. */
+  pendingCount?: number;
   resolve: (choice: ConfirmResult) => void;
 }
 
@@ -75,6 +77,7 @@ export class ConfirmationQueue {
         this.show(entry);
       } else {
         this.queue.push(entry);
+        this.notifyActiveCount();
       }
     });
   }
@@ -122,6 +125,7 @@ export class ConfirmationQueue {
     if (index !== -1) {
       this.queue.splice(index, 1);
       entry.resolve("no");
+      this.notifyActiveCount();
     }
   }
 
@@ -154,9 +158,15 @@ export class ConfirmationQueue {
     this.setPending?.(null);
   }
 
+  private notifyActiveCount(): void {
+    if (this.activeItem) {
+      this.setPending?.({ ...this.activeItem, pendingCount: 1 + this.queue.length });
+    }
+  }
+
   private show(entry: QueuedConfirmation): void {
     this.activeItem = entry;
-    this.setPending?.(entry);
+    this.setPending?.({ ...entry, pendingCount: 1 + this.queue.length });
   }
 
   private dequeue(): void {
