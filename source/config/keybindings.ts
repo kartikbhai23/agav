@@ -411,11 +411,18 @@ export function formatUsableKeybinding(
   return formatKeybinding({ ...bindings, [action]: usable }, action);
 }
 
-export function formatKeybindings(bindings: Keybindings): string {
-  return ACTIONS
-    .map((action) => `${action}: ${bindings[action].map((binding) => {
+export function formatKeybindings(bindings: Keybindings, filter?: string): string {
+  const needle = filter?.trim().toLowerCase() ?? "";
+  const lines: string[] = [];
+  for (const action of ACTIONS) {
+    const keys = bindings[action].map((binding) => {
       const single = { ...bindings, [action]: [binding] };
       return formatKeybinding(single, action);
-    }).join(", ") || "unbound"}`)
-    .join("\n");
+    }).join(", ") || "unbound";
+    const line = `${action}: ${keys}`;
+    if (!needle || line.toLowerCase().includes(needle)) {
+      lines.push(line);
+    }
+  }
+  return lines.length > 0 ? lines.join("\n") : `No keybindings matching "${filter?.trim()}".`;
 }

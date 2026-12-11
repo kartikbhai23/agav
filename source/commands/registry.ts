@@ -1,6 +1,7 @@
 import type { SlashCommand, CommandResult, CommandContext } from "./types.js"
 import { findClosest } from "../utils/suggestions.js"
 import { createHelpCommand } from "./help.js"
+import { formatKeybindings, loadKeybindings } from "../config/keybindings.js"
 import { clearCommand, newCommand } from "./clear.js"
 import { nameCommand } from "./name.js"
 import { modelCommand } from "./model.js"
@@ -47,6 +48,15 @@ export class CommandRegistry {
   constructor() {
     const helpCommand = createHelpCommand(() => this.list())
     this.register(helpCommand)
+    this.register({
+      name: "keys",
+      description: "Browse keyboard shortcuts",
+      usage: "Usage: /keys [filter]",
+      async execute(args: string) {
+        const bindings = await loadKeybindings();
+        return { output: formatKeybindings(bindings, args) };
+      },
+    })
     this.register(clearCommand)
     this.register(newCommand)
     this.register(nameCommand)
