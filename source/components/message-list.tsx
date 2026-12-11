@@ -6,7 +6,7 @@ import { Box, Text } from "../ink/index.js";
 import { renderMarkdown } from "./markdown-text.js";
 import ClickableLine from "./clickable-line.js";
 import { getMcpServerName, getToolLabel, getToolSummary, isBookkeepingTool } from "../utils/tool-labels.js";
-import { getTheme } from "../config/theme.js";
+import { getTheme, getUserPromptColors } from "../config/theme.js";
 import type { DiffLine } from "../utils/diff.js";
 import type { InvocationReason } from "../providers/types.js";
 import { projectRelativePath, terminalRelativePaths, toolPathValues } from "../utils/display-path.js";
@@ -158,7 +158,8 @@ const UserMessage = React.memo(function UserMessage({ message, columns, onOpenRe
   // Every line is padded out to the full width below, which only paints a
   // clean band while each one fits on a single row — `wrapToWidth` (used
   // inside `wrapTextToRuns`) guarantees that.
-  const allRunLines = wrapTextToRuns(message.content, usable, onOpenRef ? targets : [], (t) => targetToRefId(t, encodeOpenRef), { color: getTheme().linkColor, underline: true }, { color: "white" });
+  const { bg: userBg, fg: userFg } = getUserPromptColors();
+  const allRunLines = wrapTextToRuns(message.content, usable, onOpenRef ? targets : [], (t) => targetToRefId(t, encodeOpenRef), { color: getTheme().linkColor, underline: true }, userFg ? { color: userFg } : undefined);
   const collapsible = allRunLines.length > USER_PROMPT_COLLAPSED_ROWS + 1;
   const hiddenCount = allRunLines.length - USER_PROMPT_COLLAPSED_ROWS;
   const runLines = collapsible && !expanded ? allRunLines.slice(0, USER_PROMPT_COLLAPSED_ROWS) : allRunLines;
@@ -166,9 +167,9 @@ const UserMessage = React.memo(function UserMessage({ message, columns, onOpenRe
 
   return (
     <Box flexDirection="column" marginTop={1} marginBottom={1}>
-      <Text backgroundColor="#2d2d2d">{emptyLine}</Text>
+      <Text backgroundColor={userBg}>{emptyLine}</Text>
       {invocationText ? (
-        <Text backgroundColor="#2d2d2d">
+        <Text backgroundColor={userBg}>
           <Text color="yellow" bold>{"  AUTOMATION"}</Text>
           <Text dimColor>{`  /${message.invocationReason!.source} · ${message.invocationReason!.detail}`}</Text>
           {" ".repeat(Math.max(0, cols - visualLen(invocationText) - 2))}
@@ -179,24 +180,24 @@ const UserMessage = React.memo(function UserMessage({ message, columns, onOpenRe
         const lineText = runs.map((r) => r.text).join("");
         const pad = Math.max(0, cols - prefix.length - visualLen(lineText));
         const prefixRun = i === 0
-          ? { text: prefix, color: "green", bold: true, backgroundColor: "#2d2d2d" }
-          : { text: prefix, dimColor: true, backgroundColor: "#2d2d2d" };
-        const styledRuns = runs.map((r) => ({ ...r, backgroundColor: "#2d2d2d" }));
-        const padRun = { text: " ".repeat(pad), backgroundColor: "#2d2d2d", copyExclude: true };
+          ? { text: prefix, color: "green", bold: true, backgroundColor: userBg }
+          : { text: prefix, dimColor: true, backgroundColor: userBg };
+        const styledRuns = runs.map((r) => ({ ...r, backgroundColor: userBg }));
+        const padRun = { text: " ".repeat(pad), backgroundColor: userBg, copyExclude: true };
         return <ClickableLine key={i} runs={[prefixRun, ...styledRuns, padRun]} onOpen={handleOpen} />;
       })}
       {collapsible ? (
         <HoverText
           dimColor
           copyExclude
-          backgroundColor="#2d2d2d"
+          backgroundColor={userBg}
           onClick={(event) => {
             event.stopPropagation?.();
             setExpanded((value) => !value);
           }}
         >{toggleLabel}{" ".repeat(Math.max(0, cols - visualLen(toggleLabel)))}</HoverText>
       ) : null}
-      <Text backgroundColor="#2d2d2d">{emptyLine}</Text>
+      <Text backgroundColor={userBg}>{emptyLine}</Text>
     </Box>
   );
 });
