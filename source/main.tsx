@@ -1434,6 +1434,17 @@ export async function main() {
         new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 2000).unref()),
       ]);
       const lines: string[] = [];
+      const latest = sessions[0] as { id: string; name?: string; title?: string; messageCount?: number; createdAt?: number; updatedAt?: number } | undefined;
+      if (latest && (latest.messageCount ?? 0) > 0) {
+        const label = latest.name || latest.title || latest.id;
+        const parts: string[] = [`Session "${label}"`];
+        if (latest.createdAt && latest.updatedAt && latest.updatedAt >= latest.createdAt) {
+          const mins = Math.max(1, Math.round((latest.updatedAt - latest.createdAt) / 60_000));
+          parts.push(`${mins}m`);
+        }
+        parts.push(`${latest.messageCount} ${latest.messageCount === 1 ? "turn" : "turns"}`);
+        lines.push(parts.join(" · "));
+      }
       if (detachedSessionRef.current) {
         lines.push(`Session ${detachedSessionRef.current} continues in the background.`);
         lines.push(`To resume: agav --resume ${detachedSessionRef.current}`);
