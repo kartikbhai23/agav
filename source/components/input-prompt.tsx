@@ -5,7 +5,58 @@ import { pointerSelect, usePointerMotion } from "./hover-text.js";
 import { KeybindingResolver, PROMPT_ACTIONS, formatKeybinding, formatUsableKeybinding, normalizeKeyEvent, type Keybindings } from "../config/keybindings.js";
 import { loadPromptHistory, savePromptHistory } from "../config/prompt-history.js";
 import { writeClipboard } from "../ink/termio/clipboard.js";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { readdir, realpath } from "node:fs/promises";
+
+const execFileAsync = promisify(execFile);
+const MAX_PROJECT_INDEX_FILES = 10_000;
+let cachedProjectFiles: { cwd: string; files: string[]; promise?: Promise<string[]> } | null = null;
+
+async function buildProjectFilesIndex(cwd: string): Promise<string[]> {
+  try {
+    const { stdout } = await execFileAsync("git", ["ls-files", "-co", "--exclude-standard"], { cwd, maxBuffer: 8 * 1024 * 1024 });
+    const files = stdout.split(/\r?\n/).filter(Boolean).slice(0, MAX_PROJECT_INDEX_FILES);
+    if (files.length > 0) return files;
+  } catch {
+    // Fallback to directory walk
+  }
+  const results: string[] = [];
+  async function walk(dir: string, rel: string) {
+    if (results.length >= MAX_PROJECT_INDEX_FILES) return;
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (results.length >= MAX_PROJECT_INDEX_FILES) break;
+      if (EXCLUDED_DIRECTORIES.has(entry.name) || entry.name.startsWith(".")) continue;
+      const entryRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        await walk(resolve(dir, entry.name), entryRel);
+      } else {
+        results.push(entryRel);
+      }
+    }
+  }
+  await walk(cwd, "");
+  return results;
+}
+
+function getProjectFiles(cwd: string): Promise<string[]> {
+  if (!cachedProjectFiles || cachedProjectFiles.cwd !== cwd) {
+    const promise = buildProjectFilesIndex(cwd).then((files) => {
+      if (cachedProjectFiles && cachedProjectFiles.cwd === cwd) {
+        cachedProjectFiles.files = files;
+      }
+      return files;
+    });
+    cachedProjectFiles = { cwd, files: [], promise };
+  }
+  return cachedProjectFiles.promise ?? Promise.resolve(cachedProjectFiles.files);
+}
 import { relative, resolve, sep } from "node:path";
 import { ATTACHMENT_TILE_RE, attachmentTileScanner, attachmentTileForId } from "../utils/attachments.js";
 import { submissionCarriesApiKey } from "../account/credential-input.js";
@@ -678,13 +729,39 @@ export default function InputPrompt({ value, onChange: emitValue, onSubmit, onPa
         const [root, realDirectory] = await Promise.all([realpath(process.cwd()), realpath(directory)]);
         if (!isWithinRoot(root, realDirectory)) throw new Error("outside cwd");
         const entries = await readdir(realDirectory, { withFileTypes: true });
-        const suggestions = entries
+        const dirSuggestions = entries
           .filter((entry) => !EXCLUDED_DIRECTORIES.has(entry.name))
           .filter((entry) => leaf.startsWith(".") || !entry.name.startsWith("."))
           .filter((entry) => entry.name.toLowerCase().startsWith(leaf.toLowerCase()))
           .map((entry) => ({ name: entry.name, path: `${directoryPart}${entry.name}`, isDirectory: entry.isDirectory() }))
-          .sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.name.localeCompare(b.name))
-          .slice(0, 10);
+          .sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.name.localeCompare(b.name));
+
+        let suggestions = dirSuggestions;
+        if (slash < 0 && leaf.length > 0) {
+          const seen = new Set(dirSuggestions.map((s) => s.path));
+          const lowerLeaf = leaf.toLowerCase();
+          const projectFiles = await getProjectFiles(root);
+          const projectMatches = projectFiles
+            .filter((relPath) => !seen.has(relPath))
+            .filter((relPath) => {
+              const base = relPath.slice(relPath.lastIndexOf("/") + 1).toLowerCase();
+              return base.includes(lowerLeaf);
+            })
+            .sort((a, b) => {
+              const aBase = a.slice(a.lastIndexOf("/") + 1).toLowerCase();
+              const bBase = b.slice(b.lastIndexOf("/") + 1).toLowerCase();
+              const aPrefix = aBase.startsWith(lowerLeaf) ? 0 : 1;
+              const bPrefix = bBase.startsWith(lowerLeaf) ? 0 : 1;
+              return aPrefix - bPrefix || a.length - b.length || a.localeCompare(b);
+            })
+            .map((relPath) => ({
+              name: relPath.slice(relPath.lastIndexOf("/") + 1),
+              path: relPath,
+              isDirectory: false,
+            }));
+          suggestions = [...dirSuggestions, ...projectMatches];
+        }
+        suggestions = suggestions.slice(0, 10);
         if (!cancelled) {
           setFileSuggestions(suggestions);
           setSelectedSuggestion(0);
